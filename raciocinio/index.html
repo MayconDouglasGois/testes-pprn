@@ -265,6 +265,24 @@ table.res td .pill{margin-left:2px}
 .info-sec p{margin:0;line-height:1.65;font-size:15px;white-space:pre-line}
 details.dicas>div{padding-bottom:4px}
 .manual-box{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:16px 18px;margin-top:14px;box-shadow:var(--shadow)}
+.filtro-respostas{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:14px}
+.filtro-respostas .seg{flex-wrap:wrap}
+.filtro-respostas .seg button{white-space:nowrap}
+@media(max-width:640px){.filtro-respostas .seg{width:100%}.filtro-respostas .seg button{flex:1;padding:9px 6px;font-size:14px}}
+.res-item .q-head{justify-content:space-between}
+.res-resumo{margin-top:12px;line-height:1.55;font-size:15px;color:var(--muted)}
+.res-resumo b{color:var(--ink)}
+.res-resumo .gab{color:var(--apto)}
+.opt.gabarito{border-color:var(--apto);background:var(--apto-bg)}
+.opt .opt-tag{display:block;font-size:12px;font-weight:700;color:var(--apto);margin-top:2px}
+.opt[aria-pressed="true"].gabarito{background:var(--apto);border-color:var(--apto);color:#fff}
+.opt[aria-pressed="true"].gabarito .opt-tag{color:#dff3e6}
+.opt[aria-pressed="true"].errada-sel{background:var(--inapto);border-color:var(--inapto);color:#fff}
+@media(prefers-color-scheme:dark){
+  .opt[aria-pressed="true"].gabarito{color:#06231f}
+  .opt[aria-pressed="true"].gabarito .opt-tag{color:#0b3d37}
+  .opt[aria-pressed="true"].errada-sel{color:#2b0d0a}
+}
 @media(max-width:640px){
   table.res{table-layout:auto}
   table.res th:nth-child(n),table.res td:nth-child(n){width:auto}
@@ -287,7 +305,7 @@ var state={view:"home",id:null,query:"",grupo:0,answers:{},results:{},
   timer:{restante:null,usado:0,rodando:false,esgotado:false,semLimite:false,limite:null},
   estudoRestante:null,fluencia:{secao:0,textos:["","","",""],restante:120,rodando:false},
   d2:{segLinha:20,linha:0,restante:null,rodando:false,feito:false,acertos:"",erros:""},
-  codigos:null,manual:{},modal:null,lightbox:null,copied:false};
+  codigos:null,manual:{},modal:null,lightbox:null,copied:false,resultadoFiltro:"erradas"};
 DATA.tests.forEach(function(t){state.answers[t.id]=t.itens.map(function(){return null;});});
 
 var tickId=null,audioCtx=null;
@@ -679,19 +697,19 @@ function testeTopbar(t){
   h+='</div>';
   return h;
 }
-function itemHTML(t,idx,imagem){
+function controlesHTML(t,idx,travado,mostrarGabarito){
   var it=t.itens[idx],v=state.answers[t.id][idx];
-  var travado=state.timer.esgotado;
-  var h='<section class="q" id="q-'+idx+'"><div class="q-head"><span class="q-num">Questão '+esc(it.num)+'</span>'
-    +'<div class="q-text">'+esc(it.enunciado||"Escolha a alternativa correta na figura.")+'</div></div>';
-  if(imagem)h+='<figure class="fig qfig"><img src="'+esc(imagem)+'" alt="Recorte da questão '+esc(it.num)+' do '+esc(t.sigla)+'" loading="lazy">'
-    +'<figcaption><button type="button" class="btn small" onclick="abrirLightbox(\''+esc(imagem)+'\')">🔍 Ampliar recorte</button></figcaption></figure>';
+  var h="";
   if(it.tipoItem==="choice"){
     var stack=it.alternativas.some(function(a){return a.r.length>14;});
     h+='<div class="opts'+(stack?" stack":"")+'">';
     it.alternativas.forEach(function(a){
-      h+='<button type="button" class="opt" aria-pressed="'+(v===a.v)+'" '+(travado?"disabled":"")
-        +' onclick="responder('+idx+',\''+esc(a.v).replace(/'/g,"\\'")+'\')">'+esc(a.r)+'</button>';
+      var ehGabarito=mostrarGabarito&&a.v===it.gabarito;
+      var selErrada=mostrarGabarito&&v===a.v&&a.v!==it.gabarito;
+      h+='<button type="button" class="opt'+(ehGabarito?" gabarito":"")+(selErrada?" errada-sel":"")
+        +'" aria-pressed="'+(v===a.v)+'" '+(travado?"disabled":"")
+        +' onclick="responder('+idx+',\''+esc(a.v).replace(/'/g,"\\'")+'\')">'+esc(a.r)
+        +(ehGabarito?'<span class="opt-tag">✓ gabarito</span>':"")+'</button>';
     });
     h+='</div>';
   }else if(it.tipoItem==="pair"){
@@ -727,25 +745,51 @@ function itemHTML(t,idx,imagem){
     h+='<input class="open-input" type="text" value="'+esc(v||"")+'" '+(travado?"disabled":"")
       +' onchange="responder('+idx+',this.value)" placeholder="Sua resposta (item sem alternativas no material)" aria-label="Resposta do item '+esc(it.num)+'">';
   }
+  return h;
+}
+function itemHTML(t,idx,imagem){
+  var it=t.itens[idx];
+  var travado=state.timer.esgotado;
+  var h='<section class="q" id="q-'+idx+'"><div class="q-head"><span class="q-num">Questão '+esc(it.num)+'</span>'
+    +'<div class="q-text">'+esc(it.enunciado||"Escolha a alternativa correta na figura.")+'</div></div>';
+  if(imagem)h+='<figure class="fig qfig"><img src="'+esc(imagem)+'" alt="Recorte da questão '+esc(it.num)+' do '+esc(t.sigla)+'" loading="lazy">'
+    +'<figcaption><button type="button" class="btn small" onclick="abrirLightbox(\''+esc(imagem)+'\')">🔍 Ampliar recorte</button></figcaption></figure>';
+  h+=controlesHTML(t,idx,travado,false);
   h+='</section>';
   return h;
+}
+function aposResponder(){
+  if(state.view==="resultado"){
+    var t=testById(state.id);
+    state.results[t.id]=calcularResultado(t);
+    state.copied=false;
+  }
+  var y=window.scrollY;
+  render(false);
+  window.scrollTo(0,y);
 }
 function responder(idx,v){
   var t=testById(state.id);
   state.answers[t.id][idx]=v;
-  render(false);
+  aposResponder();
 }
+function limparResposta(idx){
+  var t=testById(state.id);
+  state.answers[t.id][idx]=null;
+  aposResponder();
+}
+function setResultadoFiltro(f){state.resultadoFiltro=f;render(false);}
 function responderPar(idx,k,v){
   var t=testById(state.id);
   var cur=state.answers[t.id][idx]||["",""];
   cur[k]=v;state.answers[t.id][idx]=cur;
-  render(false);
+  aposResponder();
 }
 function responderPercepcao(idx,k,v){
   var t=testById(state.id);
   var cur=state.answers[t.id][idx]||{A:"",B:""};
   cur[k]=v;state.answers[t.id][idx]=cur;
-  render(false);
+  aposResponder();
 }
 function irGrupo(g){
   var t=testById(state.id);
@@ -796,7 +840,7 @@ function confirmarFinalizar(){
   var t=testById(state.id);
   state.modal=null;state.timer.rodando=false;state.fluencia.rodando=false;
   state.results[t.id]=calcularResultado(t);
-  state.view="resultado";state.copied=false;render();
+  state.view="resultado";state.copied=false;state.resultadoFiltro="erradas";render();
 }
 
 /* ---- Beta-III Códigos ---- */
@@ -1096,6 +1140,47 @@ function manualInput(id,campo,valor){
   state.manual[id][campo]=valor;
   render(false);
 }
+function respondidoItem(it,v){
+  if(v==null)return false;
+  if(it.tipoItem==="pair"||it.tipoItem==="domino")
+    return (v[0]!==""&&v[0]!=null)||(v[1]!==""&&v[1]!=null);
+  if(it.tipoItem==="percepcao")
+    return (v.A!==""&&v.A!=null)||(v.B!==""&&v.B!=null);
+  return String(v).trim()!=="";
+}
+function statusItem(d){
+  if(d.certo==null)return "conferir";
+  if(d.certo)return "certa";
+  if(!respondidoItem(d.it,d.v))return "branco";
+  if(d.parcial)return "parcial";
+  return "errada";
+}
+function imagemDoItem(t,idx){
+  for(var i=0;i<t.grupos.length;i++)
+    if(t.grupos[i].itens.indexOf(idx)>=0)return t.grupos[i].imagem;
+  return null;
+}
+function resultadoItemHTML(t,idx,d){
+  var it=d.it,st=statusItem(d);
+  var pill=st==="certa"?'<span class="pill apto">certo</span>'
+    :st==="branco"?'<span class="pill inapto">em branco</span>'
+    :st==="parcial"?'<span class="pill neutro">meio certo</span>'
+    :st==="conferir"?'<span class="pill neutro">conferir</span>'
+    :'<span class="pill inapto">errado</span>';
+  var imagem=imagemDoItem(t,idx);
+  var h='<section class="q res-item"><div class="q-head"><span class="q-num">Questão '+esc(it.num)+'</span>'+pill+'</div>';
+  if(it.enunciado)h+='<div class="q-text" style="margin-top:10px">'+esc(it.enunciado)+'</div>';
+  if(imagem)h+='<figure class="fig qfig"><img src="'+esc(imagem)+'" alt="Recorte da questão '+esc(it.num)+' do '+esc(t.sigla)+'" loading="lazy">'
+    +'<figcaption><button type="button" class="btn small" onclick="abrirLightbox(\''+esc(imagem)+'\')">🔍 Ampliar recorte</button></figcaption></figure>';
+  h+='<p class="res-resumo">Sua resposta: <b>'+esc(respostaTexto(it,d.v))+'</b>'
+    +' · Gabarito: <b class="gab">'+esc(gabaritoTexto(it))+'</b>'
+    +(it.comentario?'<br><span class="det">'+esc(it.comentario)+'</span>':"")+'</p>';
+  h+=controlesHTML(t,idx,false,true);
+  if(respondidoItem(it,d.v))
+    h+='<div class="card-actions"><button type="button" class="btn small ghost" onclick="limparResposta('+idx+')">Limpar resposta</button></div>';
+  h+='</section>';
+  return h;
+}
 function renderResultado(){
   var t=testById(state.id);
   var r=state.results[t.id]||calcularResultado(t);
@@ -1155,19 +1240,35 @@ function renderResultado(){
       +'<p>Tempo usado: '+fmtTempo(r.tempoUsado)+(r.esgotado?" (o tempo estourou — em prova, valeria só o que foi feito dentro do limite)":"")
       +(t.tempoSeg?' de '+fmtTempo(t.tempoSeg)+' previstos':" (sem tempo limite no material)")+'.</p></div>';
     normasResultado(t,r.scoreNorma).forEach(function(msg){h+='<div class="norma-box">'+msg+'</div>';});
-    h+='<h3 class="sec-title">Gabarito item a item</h3>'
-      +'<table class="res"><tr><th class="num">Item</th><th>Sua resposta</th><th>Gabarito</th><th></th></tr>';
+    var nCertas=0,nErradas=0;
     r.detalhe.forEach(function(d){
-      var pill=d.certo==null?'<span class="pill neutro">conferir</span>'
-        :d.certo?'<span class="pill apto">certo</span>'
-        :d.parcial?'<span class="pill neutro">meio certo</span>'
-        :'<span class="pill inapto">errado</span>';
-      h+='<tr><td class="num">'+esc(d.it.num)+'</td><td>'+esc(respostaTexto(d.it,d.v))+'</td>'
-        +'<td>'+esc(gabaritoTexto(d.it))
-        +(d.it.comentario?'<div class="det">'+esc(d.it.comentario)+'</div>':"")
-        +'</td><td>'+pill+'</td></tr>';
+      var st=statusItem(d);
+      if(st==="certa")nCertas++;
+      else if(st!=="conferir")nErradas++;
     });
-    h+='</table>';
+    var filtro=state.resultadoFiltro;
+    h+='<h3 class="sec-title">Revisar e editar respostas</h3>'
+      +'<div class="filtro-respostas"><span class="seg" role="group" aria-label="Filtrar respostas">'
+      +'<button type="button" aria-pressed="'+(filtro==="todas")+'" onclick="setResultadoFiltro(\'todas\')">Todas ('+r.detalhe.length+')</button>'
+      +'<button type="button" aria-pressed="'+(filtro==="certas")+'" onclick="setResultadoFiltro(\'certas\')">Certas ('+nCertas+')</button>'
+      +'<button type="button" aria-pressed="'+(filtro==="erradas")+'" onclick="setResultadoFiltro(\'erradas\')">Respostas erradas ('+nErradas+')</button>'
+      +'</span></div>'
+      +'<p class="desc">“Respostas erradas” inclui as em branco e as meio certas. Toque numa alternativa (ou corrija o campo) para marcar, trocar ou limpar a resposta aqui mesmo: acertos, % e percentil recalculam na hora — ao corrigir, a questão sai da lista de erradas.</p>';
+    var mostradas=0;
+    r.detalhe.forEach(function(d,idx){
+      var st=statusItem(d);
+      if(filtro==="certas"&&st!=="certa")return;
+      if(filtro==="erradas"&&(st==="certa"||st==="conferir"))return;
+      mostradas++;
+      h+=resultadoItemHTML(t,idx,d);
+    });
+    if(!mostradas){
+      h+='<div class="note" style="margin-top:14px">'
+        +(filtro==="erradas"?"Nenhuma resposta errada — todas as questões com gabarito estão certas."
+          :filtro==="certas"?"Nenhuma resposta certa ainda. Corrija as erradas acima ou em “Todas”."
+          :"Nenhuma questão para mostrar.")
+        +'</div>';
+    }
     if(t.gabaritoFonte)h+='<p class="desc">Fonte do gabarito: '+esc(t.gabaritoFonte)+'</p>';
   }
   if(t.resultadoImagens.length){
