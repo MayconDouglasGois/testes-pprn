@@ -26,8 +26,10 @@
   --shadow:0 1px 3px rgba(0,0,0,.4),0 8px 24px rgba(0,0,0,.35);}
 }
 *{box-sizing:border-box}
-html{scroll-behavior:smooth}
-@media (prefers-reduced-motion: reduce){html{scroll-behavior:auto}*{transition:none!important}}
+/* Sem rolagem suave: ao trocar de questão a tela vai ao topo na hora,
+   sem deslizar (o deslize fazia a questão anterior parecer sobreposta). */
+html{scroll-behavior:auto}
+@media (prefers-reduced-motion: reduce){*{transition:none!important}}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:"Public Sans",system-ui,sans-serif;
   padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));-webkit-tap-highlight-color:transparent}
 h1,h2,h3{font-family:"Archivo",system-ui,sans-serif;margin:0;line-height:1.15}
@@ -70,7 +72,7 @@ a{color:var(--accent)}
 .badge.inapto{background:var(--inapto-bg);color:var(--inapto);border-color:transparent}
 .badge.done{background:var(--teal-soft);color:var(--teal);border-color:transparent}
 .progress{height:8px;background:var(--surface2);border:1px solid var(--line);border-radius:99px;overflow:hidden}
-.progress>i{display:block;height:100%;background:var(--teal);border-radius:99px;transition:width .25s}
+.progress>i{display:block;height:100%;background:var(--teal);border-radius:99px}
 .card-actions{display:flex;gap:8px;margin-top:auto;padding-top:8px;flex-wrap:wrap}
 .card.principal{background:var(--principal-bg);border:2px solid var(--principal-line)}
 .card.principal .sigla{color:var(--principal)}
@@ -755,7 +757,7 @@ function itemHTML(t,idx,imagem){
   var travado=state.timer.esgotado;
   var h='<section class="q" id="q-'+idx+'"><div class="q-head"><span class="q-num">Questão '+esc(it.num)+'</span>'
     +'<div class="q-text">'+esc(it.enunciado||"Escolha a alternativa correta na figura.")+'</div></div>';
-  if(imagem)h+='<figure class="fig qfig"><img src="'+esc(imagem)+'" alt="Recorte da questão '+esc(it.num)+' do '+esc(t.sigla)+'" loading="lazy">'
+  if(imagem)h+='<figure class="fig qfig"><img src="'+esc(imagem)+'" alt="Recorte da questão '+esc(it.num)+' do '+esc(t.sigla)+'" loading="eager" decoding="sync">'
     +'<figcaption><button type="button" class="btn small" onclick="abrirLightbox(\''+esc(imagem)+'\')">🔍 Ampliar recorte</button></figcaption></figure>';
   h+=controlesHTML(t,idx,travado,false);
   h+='</section>';
@@ -776,20 +778,16 @@ function responder(idx,v){
   state.answers[t.id][idx]=v;
   aposResponder();
 }
-/* Durante o teste, tocar numa alternativa já avança para a próxima questão
-   (mostra a marcação por um instante; tocar de novo corrige e reinicia a espera).
+/* Durante o teste, tocar numa alternativa marca e já troca para a próxima
+   questão no mesmo instante, com uma única redesenha da tela — sem espera,
+   sem animação e sem a questão anterior aparecer sobreposta.
    Na última questão fica na tela, para finalizar pelo botão. */
 function responderAlternativa(idx,v){
   var t=testById(state.id);
   state.answers[t.id][idx]=v;
   cancelarAvanco();
   if(state.view==="teste"&&!state.timer.esgotado&&state.grupo<t.grupos.length-1){
-    var grupoAtual=state.grupo;
-    aposResponder();
-    avancoTimer=setTimeout(function(){
-      avancoTimer=null;
-      if(state.view==="teste"&&state.grupo===grupoAtual&&!state.modal)irGrupo(grupoAtual+1);
-    },300);
+    irGrupo(state.grupo+1);
     return;
   }
   aposResponder();
@@ -818,12 +816,22 @@ function irGrupo(g){
   state.grupo=Math.max(0,Math.min(t.grupos.length-1,g));
   render();
 }
+/* Pré-carrega a figura da próxima questão enquanto a atual está na tela,
+   para a troca não esperar a imagem baixar (nada de tela "se ajustando"). */
+var imagensPreCarregadas={};
+function preCarregarImagem(src){
+  if(!src||imagensPreCarregadas[src])return;
+  imagensPreCarregadas[src]=true;
+  var img=new Image();img.src=src;
+}
 function renderTeste(){
   var t=testById(state.id);
   if(t.tipo==="codigos")return renderCodigos(t);
   if(t.tipo==="fluencia")return renderFluencia(t);
   if(t.tipo==="d2")return renderD2(t);
   var g=t.grupos[state.grupo];
+  var prox=t.grupos[state.grupo+1];
+  if(prox)preCarregarImagem(prox.imagem);
   var h='<main class="wrap">'+testeTopbar(t);
   g.itens.forEach(function(idx){h+=itemHTML(t,idx,g.imagem);});
   h+='<nav class="qnav" aria-label="Ir para a questão">';
@@ -1311,5 +1319,5 @@ function renderResultado(){
 
 render();
 </script>
-<a href="../" style="position:fixed;right:12px;bottom:12px;z-index:9999;background:#0f172a;color:#fff;padding:10px 14px;border-radius:999px;font:600 14px system-ui;text-decoration:none;box-shadow:0 4px 14px rgba(0,0,0,.25)">← Seleção de testes PPRN</a><script src="imgs1.js"></script><script src="imgs2.js"></script><script>setInterval(()=>{document.querySelectorAll("img").forEach(im=>{const k=im.getAttribute("src");if(k&&window.__IMGS&&window.__IMGS[k])im.src=window.__IMGS[k]})},300)</script></body>
+<script src="imgs1.js"></script><script src="imgs2.js"></script><script>setInterval(()=>{document.querySelectorAll("img").forEach(im=>{const k=im.getAttribute("src");if(k&&window.__IMGS&&window.__IMGS[k])im.src=window.__IMGS[k]})},300)</script></body>
 </html>
