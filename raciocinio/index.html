@@ -219,7 +219,8 @@ td.num,th.num{font-family:"IBM Plex Mono",monospace;white-space:nowrap}
 .dica-card p{margin:0;font-size:14.5px;line-height:1.55;color:var(--muted)}
 .dica-card p b.ok{color:var(--apto)} .dica-card p b.no{color:var(--inapto)}
 @media print{
-  .actionbar,.topbar .btn,.card-actions,.search{display:none!important}
+  .actionbar,.topbar .btn,.card-actions,.search,.dock{display:none!important}
+  .teste-screen{height:auto}
   body{background:#fff}
 }
 
@@ -240,6 +241,48 @@ td.num,th.num{font-family:"IBM Plex Mono",monospace;white-space:nowrap}
   background:var(--surface);color:var(--muted);font-family:"IBM Plex Mono",monospace;font-size:13px;font-weight:600}
 .qnav button.respondida{background:var(--teal-soft);border-color:var(--teal);color:var(--ink)}
 .qnav button.atual{outline:2.5px solid var(--teal);outline-offset:1px;color:var(--ink)}
+/* Tela da questão em altura fixa: a figura ocupa o espaço que sobra
+   (sem mudar o tamanho do contêiner a cada questão) e as alternativas
+   ficam ancoradas na parte inferior da tela, sempre no mesmo lugar. */
+.teste-screen{display:flex;flex-direction:column;height:100vh;
+  height:calc(100dvh - max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+.teste-main{flex:1;min-height:0;width:100%;display:flex;flex-direction:column;padding-bottom:12px}
+.teste-screen .topbar{position:static;flex:none;padding:12px 0 4px}
+.progress-row{display:flex;align-items:center;gap:10px;margin-top:5px}
+.btn.finalizar-topo{min-height:36px;padding:6px 10px;font-size:14px}
+.teste-screen .q{flex:1;min-height:0;display:flex;flex-direction:column;overflow-y:auto;margin-top:10px}
+.teste-screen .q-head{flex:none}
+.teste-screen .qfig{flex:1;min-height:180px;width:100%;display:flex;flex-direction:column;
+  position:relative;margin:12px auto 0}
+.teste-screen .qfig img{flex:1;min-height:0;height:100%;max-height:none;object-fit:contain}
+.teste-screen .qfig figcaption{position:absolute;top:16px;right:16px;margin:0}
+.teste-screen .qfig figcaption .btn{box-shadow:var(--shadow)}
+.dock{flex:none;position:relative;z-index:30;background:var(--surface);
+  border-top:1px solid var(--line);box-shadow:0 -6px 20px rgba(18,40,60,.10)}
+.dock-inner{max-width:1080px;margin:0 auto;padding:10px 16px 12px}
+.dock-controls{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end}
+.dock-controls>.opts,.dock-controls>.open-input{flex:1 1 100%;margin-top:0}
+.dock-controls>.num-inputs{margin-top:0}
+.dock .opts:not(.stack){flex-wrap:nowrap}
+.dock .opts:not(.stack) .opt{min-width:0;padding:12px 4px;font-size:17px}
+.dock .opts.stack{max-height:42dvh;overflow-y:auto;gap:6px;padding-right:2px}
+.dock-nav{display:flex;gap:8px;align-items:center;margin-top:10px}
+.qnav-panel{position:absolute;left:0;right:0;bottom:100%;z-index:31;background:var(--surface);
+  border-top:1px solid var(--line);box-shadow:0 -12px 32px rgba(18,40,60,.18);
+  padding:14px 16px 16px;max-height:52dvh;overflow-y:auto}
+.qnav-panel-inner{max-width:1080px;margin:0 auto}
+.qnav-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.qnav-head h3{font-size:16px}
+.qnav-legenda{color:var(--muted);font-size:13px;margin-top:6px}
+.qnav-panel .qnav{margin-top:10px}
+.qnav-panel .qnav button{min-width:44px;min-height:44px}
+@media(max-width:640px){
+  .teste-screen .topbar .sub{display:none}
+  .qnav-head{flex-wrap:nowrap}
+  .qnav-head .pageinfo{display:none}
+  .dock-inner{padding:10px 12px}
+  .dock-nav .btn{padding:10px}
+}
 .num-inputs{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px;align-items:flex-end}
 .num-inputs label{font-weight:600;font-size:14px;color:var(--muted);display:flex;flex-direction:column;gap:5px}
 .num-inputs input,.num-inputs select{width:96px;border:1.5px solid var(--line);border-radius:12px;background:var(--surface2);
@@ -308,7 +351,8 @@ var state={view:"home",id:null,query:"",grupo:0,answers:{},results:{},
   timer:{restante:null,usado:0,rodando:false,esgotado:false,semLimite:false,limite:null},
   estudoRestante:null,fluencia:{secao:0,textos:["","","",""],restante:120,rodando:false},
   d2:{segLinha:20,linha:0,restante:null,rodando:false,feito:false,acertos:"",erros:""},
-  codigos:null,manual:{},modal:null,lightbox:null,copied:false,resultadoFiltro:"erradas"};
+  codigos:null,manual:{},modal:null,lightbox:null,copied:false,resultadoFiltro:"erradas",
+  mostrarQuestoes:false};
 DATA.tests.forEach(function(t){state.answers[t.id]=t.itens.map(function(){return null;});});
 
 var tickId=null,audioCtx=null,avancoTimer=null;
@@ -556,7 +600,7 @@ function onSearch(v){
   el.focus();el.setSelectionRange(pos,pos);
 }
 function voltarHome(){cancelarAvanco();state.timer.rodando=false;state.fluencia.rodando=false;state.d2.rodando=false;
-  state.view="home";state.modal=null;render();}
+  state.view="home";state.modal=null;state.mostrarQuestoes=false;render();}
 function abrirDicas(id){state.id=id;state.view="dicas";render();}
 function abrirIntro(id){state.id=id;state.view="intro";render();}
 
@@ -619,7 +663,7 @@ function renderIntro(){
 function escolherTempo(seg){state.tempoEscolhido=seg;render(false);}
 function resetTeste(t){
   state.answers[t.id]=t.itens.map(function(){return null;});
-  state.grupo=0;delete state.results[t.id];state.manual[t.id]=null;
+  state.grupo=0;state.mostrarQuestoes=false;delete state.results[t.id];state.manual[t.id]=null;
   state.codigos=null;
   state.fluencia={secao:0,textos:["","","",""],restante:120,rodando:false};
   state.d2.linha=0;state.d2.feito=false;state.d2.rodando=false;state.d2.acertos="";state.d2.erros="";
@@ -678,7 +722,7 @@ function continuarSemTempo(){
   state.timer.semLimite=true;state.timer.esgotado=false;state.timer.rodando=true;
   lastTick=Date.now();render(false);
 }
-function testeTopbar(t){
+function testeTopbar(t,comFinalizar){
   var n=t.itens.length?answeredCount(t):0;
   var h='<div class="topbar"><div class="topbar-row">'
     +'<button type="button" class="btn small" onclick="voltarHome()" aria-label="Voltar à seleção de testes">← Seleção de testes</button>'
@@ -691,9 +735,16 @@ function testeTopbar(t){
       +(state.timer.esgotado?"":'<button type="button" class="btn small" onclick="pausarRetomar()">'+(state.timer.rodando?"Pausar":"Retomar")+'</button>');
   }
   h+='</div>';
-  if(t.itens.length)h+='<div class="progress" style="margin-top:10px"><i style="width:'
-    +Math.round(100*n/t.itens.length)+'%"></i></div>'
-    +'<div class="pageinfo" style="margin-top:5px">'+n+' de '+t.itens.length+' respondidos</div>';
+  if(t.itens.length){
+    h+='<div class="progress" style="margin-top:10px"><i style="width:'
+      +Math.round(100*n/t.itens.length)+'%"></i></div>'
+      +'<div class="progress-row"><span class="pageinfo">'+n+' de '+t.itens.length+' respondidos</span>';
+    /* Finalizar fica aqui (e na última questão, no rodapé) para o rodapé
+       caber: Anterior · Questões · Próxima. */
+    if(comFinalizar&&!state.timer.esgotado&&t.grupos.length&&state.grupo<t.grupos.length-1)
+      h+='<div class="spacer"></div><button type="button" class="btn ghost finalizar-topo" onclick="finalizar()">Finalizar</button>';
+    h+='</div>';
+  }
   if(state.timer.esgotado&&t.tipo!=="d2"&&t.tipo!=="fluencia"){
     h+='<div class="alert">⏰ Tempo esgotado. Finalize para ver o resultado ou continue sem tempo só para treinar (o resultado marca que o tempo estourou).'
       +'<div class="card-actions"><button type="button" class="btn primary" onclick="finalizar()">Finalizar e ver resultado</button>'
@@ -752,14 +803,14 @@ function controlesHTML(t,idx,travado,mostrarGabarito){
   }
   return h;
 }
+/* Só o enunciado e a figura: o número da questão fica oculto (atrás do
+   botão "Questões") e as alternativas vão para o rodapé fixo da tela. */
 function itemHTML(t,idx,imagem){
   var it=t.itens[idx];
-  var travado=state.timer.esgotado;
-  var h='<section class="q" id="q-'+idx+'"><div class="q-head"><span class="q-num">Questão '+esc(it.num)+'</span>'
+  var h='<section class="q" id="q-'+idx+'"><div class="q-head">'
     +'<div class="q-text">'+esc(it.enunciado||"Escolha a alternativa correta na figura.")+'</div></div>';
   if(imagem)h+='<figure class="fig qfig"><img src="'+esc(imagem)+'" alt="Recorte da questão '+esc(it.num)+' do '+esc(t.sigla)+'" loading="eager" decoding="sync">'
-    +'<figcaption><button type="button" class="btn small" onclick="abrirLightbox(\''+esc(imagem)+'\')">🔍 Ampliar recorte</button></figcaption></figure>';
-  h+=controlesHTML(t,idx,travado,false);
+    +'<figcaption><button type="button" class="btn small" onclick="abrirLightbox(\''+esc(imagem)+'\')">🔍 Ampliar</button></figcaption></figure>';
   h+='</section>';
   return h;
 }
@@ -814,7 +865,12 @@ function irGrupo(g){
   cancelarAvanco();
   var t=testById(state.id);
   state.grupo=Math.max(0,Math.min(t.grupos.length-1,g));
+  state.mostrarQuestoes=false;
   render();
+}
+function alternarQuestoes(){
+  state.mostrarQuestoes=!state.mostrarQuestoes;
+  render(false);
 }
 /* Pré-carrega a figura da próxima questão enquanto a atual está na tela,
    para a troca não esperar a imagem baixar (nada de tela "se ajustando"). */
@@ -832,28 +888,41 @@ function renderTeste(){
   var g=t.grupos[state.grupo];
   var prox=t.grupos[state.grupo+1];
   if(prox)preCarregarImagem(prox.imagem);
-  var h='<main class="wrap">'+testeTopbar(t);
+  var h='<div class="teste-screen"><main class="wrap teste-main">'+testeTopbar(t,true);
   g.itens.forEach(function(idx){h+=itemHTML(t,idx,g.imagem);});
-  h+='<nav class="qnav" aria-label="Ir para a questão">';
-  t.itens.forEach(function(it,i){
-    var resp=state.answers[t.id][i]!=null&&state.answers[t.id][i]!=="";
-    h+='<button type="button" class="'+(resp?"respondida":"")+(i===state.grupo?" atual":"")+'"'
-      +' aria-label="Questão '+esc(it.num)+(resp?" (respondida)":"")+'" onclick="irGrupo('+i+')">'+esc(it.num)+'</button>';
-  });
-  h+='</nav></main><div class="actionbar"><div class="actionbar-row">'
+  h+='</main><div class="dock">';
+  /* Números das questões ocultos: só aparecem neste painel, aberto pelo
+     botão "Questões" do rodapé, para selecionar uma questão. */
+  if(state.mostrarQuestoes){
+    h+='<div class="qnav-panel" id="painel-questoes"><div class="qnav-panel-inner">'
+      +'<div class="qnav-head"><h3>Selecionar questão</h3>'
+      +'<span class="pageinfo">'+answeredCount(t)+' de '+t.itens.length+' respondidos</span>'
+      +'<div class="spacer"></div>'
+      +'<button type="button" class="btn small" onclick="alternarQuestoes()">Fechar</button></div>'
+      +'<div class="qnav-legenda">Contorno: questão atual · fundo destacado: já respondida.</div>'
+      +'<nav class="qnav" aria-label="Ir para a questão">';
+    t.itens.forEach(function(it,i){
+      var resp=state.answers[t.id][i]!=null&&state.answers[t.id][i]!=="";
+      h+='<button type="button" class="'+(resp?"respondida":"")+(i===state.grupo?" atual":"")+'"'
+        +' aria-label="Questão '+esc(it.num)+(resp?" (respondida)":"")+'" onclick="irGrupo('+i+')">'+esc(it.num)+'</button>';
+    });
+    h+='</nav></div></div>';
+  }
+  h+='<div class="dock-inner"><div class="dock-controls">';
+  g.itens.forEach(function(idx){h+=controlesHTML(t,idx,state.timer.esgotado,false);});
+  h+='</div><div class="dock-nav">'
     +'<button type="button" class="btn" onclick="irGrupo('+(state.grupo-1)+')" '+(state.grupo===0?"disabled":"")+'>← Anterior</button>'
-    +'<span class="pageinfo">Questão '+(state.grupo+1)+' de '+t.grupos.length+'</span>'
+    +'<button type="button" class="btn" aria-expanded="'+state.mostrarQuestoes+'" aria-controls="painel-questoes" onclick="alternarQuestoes()">Questões '+(state.mostrarQuestoes?"▴":"▾")+'</button>'
     +'<div class="spacer"></div>';
   if(state.grupo<t.grupos.length-1)
-    h+='<button type="button" class="btn" onclick="finalizar()">Finalizar</button>'
-      +'<button type="button" class="btn primary" onclick="irGrupo('+(state.grupo+1)+')">Próxima questão →</button>';
+    h+='<button type="button" class="btn primary" onclick="irGrupo('+(state.grupo+1)+')">Próxima →</button>';
   else
     h+='<button type="button" class="btn primary" onclick="finalizar()">Finalizar e ver resultado</button>';
-  h+='</div></div>';
+  h+='</div></div></div></div>';
   return h;
 }
 function finalizar(){
-  cancelarAvanco();
+  cancelarAvanco();state.mostrarQuestoes=false;
   var t=testById(state.id);
   var faltam=t.itens.length-answeredCount(t);
   if(faltam>0&&!state.timer.esgotado){
