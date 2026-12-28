@@ -309,7 +309,8 @@ var state={view:"home",id:null,query:"",grupo:0,answers:{},results:{},
   codigos:null,manual:{},modal:null,lightbox:null,copied:false,resultadoFiltro:"erradas"};
 DATA.tests.forEach(function(t){state.answers[t.id]=t.itens.map(function(){return null;});});
 
-var tickId=null,audioCtx=null;
+var tickId=null,audioCtx=null,avancoTimer=null;
+function cancelarAvanco(){if(avancoTimer){clearTimeout(avancoTimer);avancoTimer=null;}}
 function beep(n){try{
   audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)();
   if(audioCtx.state==="suspended")audioCtx.resume();
@@ -552,14 +553,14 @@ function onSearch(v){
   var el=document.getElementById("busca");
   el.focus();el.setSelectionRange(pos,pos);
 }
-function voltarHome(){state.timer.rodando=false;state.fluencia.rodando=false;state.d2.rodando=false;
+function voltarHome(){cancelarAvanco();state.timer.rodando=false;state.fluencia.rodando=false;state.d2.rodando=false;
   state.view="home";state.modal=null;render();}
 function abrirDicas(id){state.id=id;state.view="dicas";render();}
 function abrirIntro(id){state.id=id;state.view="intro";render();}
 
 function topbarHTML(t,sub){
   return '<div class="topbar"><div class="topbar-row">'
-    +'<button type="button" class="btn small" onclick="voltarHome()">← Testes</button>'
+    +'<button type="button" class="btn small" onclick="voltarHome()" aria-label="Voltar à seleção de testes">← Seleção de testes</button>'
     +'<div><h2>'+esc(t.sigla)+'</h2><div class="sub">'+esc(sub||t.nome)+'</div></div>'
     +'</div></div>';
 }
@@ -665,6 +666,7 @@ function renderEstudo(){
 }
 /* ================= TESTE ================= */
 function pausarRetomar(){
+  cancelarAvanco();
   var t=testById(state.id);
   if(t.tipo==="fluencia")state.fluencia.rodando=!state.fluencia.rodando;
   else state.timer.rodando=!state.timer.rodando;
@@ -677,7 +679,7 @@ function continuarSemTempo(){
 function testeTopbar(t){
   var n=t.itens.length?answeredCount(t):0;
   var h='<div class="topbar"><div class="topbar-row">'
-    +'<button type="button" class="btn small" onclick="voltarHome()">← Testes</button>'
+    +'<button type="button" class="btn small" onclick="voltarHome()" aria-label="Voltar à seleção de testes">← Seleção de testes</button>'
     +'<div><h2>'+esc(t.sigla)+'</h2><div class="sub">'+esc(t.itensLabel)+'</div></div>'
     +'<div class="spacer"></div>';
   if(t.tipo==="fluencia"){
@@ -709,7 +711,7 @@ function controlesHTML(t,idx,travado,mostrarGabarito){
       var selErrada=mostrarGabarito&&v===a.v&&a.v!==it.gabarito;
       h+='<button type="button" class="opt'+(ehGabarito?" gabarito":"")+(selErrada?" errada-sel":"")
         +'" aria-pressed="'+(v===a.v)+'" '+(travado?"disabled":"")
-        +' onclick="responder('+idx+',\''+esc(a.v).replace(/'/g,"\\'")+'\')">'+esc(a.r)
+        +' onclick="'+(mostrarGabarito?"responder":"responderAlternativa")+'('+idx+',\''+esc(a.v).replace(/'/g,"\\'")+'\')">'+esc(a.r)
         +(ehGabarito?'<span class="opt-tag">✓ gabarito</span>':"")+'</button>';
     });
     h+='</div>';
@@ -774,6 +776,24 @@ function responder(idx,v){
   state.answers[t.id][idx]=v;
   aposResponder();
 }
+/* Durante o teste, tocar numa alternativa já avança para a próxima questão
+   (mostra a marcação por um instante; tocar de novo corrige e reinicia a espera).
+   Na última questão fica na tela, para finalizar pelo botão. */
+function responderAlternativa(idx,v){
+  var t=testById(state.id);
+  state.answers[t.id][idx]=v;
+  cancelarAvanco();
+  if(state.view==="teste"&&!state.timer.esgotado&&state.grupo<t.grupos.length-1){
+    var grupoAtual=state.grupo;
+    aposResponder();
+    avancoTimer=setTimeout(function(){
+      avancoTimer=null;
+      if(state.view==="teste"&&state.grupo===grupoAtual&&!state.modal)irGrupo(grupoAtual+1);
+    },300);
+    return;
+  }
+  aposResponder();
+}
 function limparResposta(idx){
   var t=testById(state.id);
   state.answers[t.id][idx]=null;
@@ -793,6 +813,7 @@ function responderPercepcao(idx,k,v){
   aposResponder();
 }
 function irGrupo(g){
+  cancelarAvanco();
   var t=testById(state.id);
   state.grupo=Math.max(0,Math.min(t.grupos.length-1,g));
   render();
@@ -824,6 +845,7 @@ function renderTeste(){
   return h;
 }
 function finalizar(){
+  cancelarAvanco();
   var t=testById(state.id);
   var faltam=t.itens.length-answeredCount(t);
   if(faltam>0&&!state.timer.esgotado){
@@ -1282,12 +1304,12 @@ function renderResultado(){
     +'<button type="button" class="btn primary" onclick="copiarResultado()">'+(state.copied?"✓ Copiado":"Copiar resultado")+'</button>'
     +'<button type="button" class="btn" onclick="baixarResultado()">Baixar resultado (.txt)</button>'
     +'<button type="button" class="btn" onclick="abrirIntro(\''+t.id+'\')">Refazer</button>'
-    +'<button type="button" class="btn ghost" onclick="voltarHome()">Voltar aos testes</button>'
+    +'<button type="button" class="btn ghost" onclick="voltarHome()" aria-label="Voltar à seleção de testes">← Seleção de testes</button>'
     +'</div></main>';
   return h;
 }
 
 render();
 </script>
-<script src="imgs1.js"></script><script src="imgs2.js"></script><script>setInterval(()=>{document.querySelectorAll("img").forEach(im=>{const k=im.getAttribute("src");if(k&&window.__IMGS&&window.__IMGS[k])im.src=window.__IMGS[k]})},300)</script></body>
+<a href="../" style="position:fixed;right:12px;bottom:12px;z-index:9999;background:#0f172a;color:#fff;padding:10px 14px;border-radius:999px;font:600 14px system-ui;text-decoration:none;box-shadow:0 4px 14px rgba(0,0,0,.25)">← Seleção de testes PPRN</a><script src="imgs1.js"></script><script src="imgs2.js"></script><script>setInterval(()=>{document.querySelectorAll("img").forEach(im=>{const k=im.getAttribute("src");if(k&&window.__IMGS&&window.__IMGS[k])im.src=window.__IMGS[k]})},300)</script></body>
 </html>
