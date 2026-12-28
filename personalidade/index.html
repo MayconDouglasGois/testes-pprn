@@ -803,19 +803,20 @@ function renderDicas(){
   var id=state.id;
   if(id==="pmk"){
     return '<main class="wrap"><div class="topbar"><div class="topbar-row">'
-      +'<button type="button" class="btn small" onclick="goHome()">← Testes</button>'
+      +'<button type="button" class="btn small" onclick="goHome()">← Voltar à seleção de testes</button>'
       +'<div><h2>PMK <span class="sub">· Psicodiagnóstico Miocinético</span></h2></div></div></div>'
       +dicasHTML("pmk",true)+'</main>';
   }
   var t=testById(id),n=answered(t);
   var h='<main class="wrap"><div class="topbar"><div class="topbar-row">'
-    +'<button type="button" class="btn small" onclick="goHome()">← Testes</button>'
+    +'<button type="button" class="btn small" onclick="goHome()">← Voltar à seleção de testes</button>'
     +'<div><h2>'+esc(t.sigla)+' <span class="sub">· '+esc(t.nome)+'</span></h2></div></div></div>'
     +dicasHTML(id,true)
     +'<div class="card-actions" style="margin-top:18px">';
   if(t.id==="ifp6") h+='<button type="button" class="btn primary" onclick="openResult(\'ifp6\')">Ver critérios</button>';
   else if(isComplete(t)) h+='<button type="button" class="btn primary" onclick="openResult(\''+t.id+'\')">Ver resultado</button><button type="button" class="btn" onclick="openTest(\''+t.id+'\')">Revisar respostas</button>';
   else h+='<button type="button" class="btn primary" onclick="openTest(\''+t.id+'\')">'+(n>0?"Continuar o teste":"Começar o teste")+'</button>';
+  h+='<button type="button" class="btn" onclick="goHome()">← Voltar à seleção de testes</button>';
   return h+'</div></main>';
 }
 
@@ -1066,7 +1067,7 @@ function renderTest(){
   if(page>=pages)page=pages-1;
   var ini=page*PAGE,fim=Math.min(total,ini+PAGE);
   var h='<main class="wrap"><div class="topbar"><div class="topbar-row">'
-    +'<button type="button" class="btn small" onclick="goHome()">← Testes</button>'
+    +'<button type="button" class="btn small" onclick="goHome()">← Voltar à seleção de testes</button>'
     +'<div><h2>'+esc(t.sigla)+' <span class="sub">· '+esc(t.nome)+'</span></h2></div><div class="spacer"></div>'
     +'<span class="pageinfo" id="prog-text">'+n+" de "+total+" respondidos</span></div>"
     +'<div class="progress" style="margin-top:10px"><i id="prog-bar" style="width:'+Math.round(n/total*100)+'%"></i></div></div>';
@@ -1180,7 +1181,7 @@ function tableHTML(linhas){
 function renderInfoIfp6(){
   var S=DATA.scoring.ifp6;
   var h='<main class="wrap"><div class="topbar"><div class="topbar-row">'
-    +'<button type="button" class="btn small" onclick="goHome()">← Testes</button>'
+    +'<button type="button" class="btn small" onclick="goHome()">← Voltar à seleção de testes</button>'
     +'<div><h2>IFP-6 <span class="sub">· só critérios na planilha</span></h2></div></div></div>'
     +'<div class="note">A planilha do IFP-6 não tem itens, escala de resposta nem fórmulas — só os grupos, as subescalas e o critério em percentil de algumas delas. Por isso não há teste para responder aqui; abaixo está exatamente o que consta nela.</div>'
     +dicasHTML("ifp6",false);
@@ -1198,7 +1199,7 @@ function renderResult(){
   if(!isComplete(t)) return renderTest();
   var r=score(t.id);
   var h='<main class="wrap"><div class="topbar"><div class="topbar-row">'
-    +'<button type="button" class="btn small" onclick="goHome()">← Testes</button>'
+    +'<button type="button" class="btn small" onclick="goHome()">← Voltar à seleção de testes</button>'
     +'<div><h2>Resultado · '+esc(t.sigla)+' <span class="sub">'+esc(t.nome)+'</span></h2></div></div></div>';
   h+=configHTML(t.id);
   var classe=r.verdict==="APTO"?"apto":(r.verdict==="INAPTO"?"inapto":"");
@@ -1215,6 +1216,7 @@ function renderResult(){
   }
   h+=dicasHTML(t.id,false);
   h+='<div class="card-actions" style="margin-top:22px">'
+    +'<button type="button" class="btn" onclick="goHome()">← Voltar à seleção de testes</button>'
     +'<button type="button" class="btn" onclick="openTest(\''+t.id+'\')">Revisar respostas</button>'
     +(temFiltro(t.id)?'<button type="button" class="btn" onclick="openTest(\''+t.id+'\')">Filtrar e editar perguntas</button>':"")
     +'<button type="button" class="btn" id="btn-copiar" onclick="copyResult()">Copiar resultado</button>'
@@ -1548,7 +1550,7 @@ function paloDicasHTML(){
 function renderPalografico(){
   var tab=state.paloTab;
   var h='<main class="wrap"><div class="topbar"><div class="topbar-row">'
-    +'<button type="button" class="btn small" onclick="goHome()">← Testes</button>'
+    +'<button type="button" class="btn small" onclick="goHome()">← Voltar à seleção de testes</button>'
     +'<div><h2>Palográfico <span class="sub">· teste gráfico dos palos</span></h2></div></div></div>'
     +'<div class="palo-tabs">'
     +'<button type="button" class="palo-tab" aria-pressed="'+(tab==="iniciar")+'" onclick="setPaloTab(\'iniciar\')"><b>1 · Iniciar</b><span>Condução por tempo e comandos: treino, pausa e teste, com voz e sinal a cada mudança de linha.</span></button>'
@@ -1570,5 +1572,5 @@ function render(scrollTop){
 if(typeof document!=="undefined"&&document.getElementById("app"))render(false);
 
 </script>
-</body>
+<a href="../" style="position:fixed;right:12px;bottom:12px;z-index:9999;background:#0f172a;color:#fff;padding:10px 14px;border-radius:999px;font:600 14px system-ui;text-decoration:none;box-shadow:0 4px 14px rgba(0,0,0,.25)">← Seleção de testes PPRN</a></body>
 </html>
