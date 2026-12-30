@@ -89,6 +89,20 @@ a{color:var(--accent)}
 .legenda-cores i{width:14px;height:14px;border-radius:4px;flex:none;border:2px solid var(--line);background:var(--surface)}
 .legenda-cores i.verde{background:var(--principal-bg);border-color:var(--principal-line)}
 .legenda-cores i.laranja{background:var(--lista-bg);border-color:var(--lista-line)}
+.legenda-cores i.apagado{background:var(--surface2);border:2px dashed var(--muted)}
+/* Não permitidos (parecer desfavorável no SATEPSI): cartão apagado,
+   em cinza e dessaturado, vencendo o verde de principal e o laranja
+   da lista de apostas. O teste continua abrível para treino. */
+.card.desfavoravel{background:var(--surface2);border:2px dashed var(--muted);box-shadow:none;filter:saturate(.25)}
+.card.desfavoravel .sigla{color:var(--muted)}
+.card.desfavoravel .btn.primary{background:var(--muted);border-color:var(--muted);color:#fff}
+.card.desfavoravel .badge.principal-badge{background:var(--muted);color:#fff}
+@media(prefers-color-scheme:dark){.card.desfavoravel .btn.primary,.card.desfavoravel .badge.principal-badge{color:#101a24}}
+.badge.desfavoravel-badge{background:var(--inapto-bg);color:var(--inapto);border:1px solid var(--inapto);
+  white-space:normal;text-align:center;line-height:1.3}
+.desfavoravel-obs{margin:0;background:var(--surface);border:1px dashed var(--muted);border-radius:12px;
+  padding:10px 12px;color:var(--muted);font-size:13.5px;line-height:1.5}
+.desfavoravel-obs b{color:var(--inapto)}
 .card-badges{display:flex;flex-direction:column;gap:5px;align-items:flex-end}
 .group-title.principais{color:var(--principal);font-size:18px;margin-top:4px}
 .principais-sub{color:var(--muted);line-height:1.55;font-size:15px;margin:-4px 0 14px;max-width:760px}
@@ -455,8 +469,22 @@ function figHTML(src,legenda){
     +'<figcaption><span>'+esc(legenda||"")+'</span>'
     +'<button type="button" class="btn small" onclick="abrirLightbox(\''+esc(src)+'\')">🔍 Ampliar</button></figcaption></figure>';
 }
+/* Não permitidos: parecer desfavorável no SATEPSI (listas oficiais
+   consultadas em 29/12/2026) — a banca não pode usar esses testes.
+   Cartões apagados, com a observação. Raven: só a Escala Geral é
+   desfavorável (Avançadas e Coloridas são favoráveis). */
+var DESFAVORAVEIS=["raven","d-70","v47",
+  "bpr5-ra","bpr5-re","bpr5-rm","bpr5-rv","bpr5-rn"];
+function ehDesfavoravel(t){return DESFAVORAVEIS.indexOf(t.id)>=0;}
+function desfavoravelObsHTML(t){
+  if(!ehDesfavoravel(t))return "";
+  var extra=t.id==="raven"?" Nesta versão (Escala Geral); as Escalas Avançadas e Coloridas são favoráveis.":"";
+  return '<div class="desfavoravel-obs"><b>⚠ Não permitido:</b> parecer <b>desfavorável</b> no SATEPSI — a banca não pode usar este teste.'+extra+'</div>';
+}
 function avisoHTML(t){
-  return t.aviso?'<div class="notes" style="margin-top:14px"><h3>⚠ Atenção ao material</h3><p style="margin:0">'+esc(t.aviso)+'</p></div>':"";
+  var h=ehDesfavoravel(t)?'<div style="margin-top:14px">'+desfavoravelObsHTML(t)+'</div>':"";
+  if(t.aviso)h+='<div class="notes" style="margin-top:14px"><h3>⚠ Atenção ao material</h3><p style="margin:0">'+esc(t.aviso)+'</p></div>';
+  return h;
 }
 function infoHTML(t){
   var h="";
@@ -540,12 +568,14 @@ function cardHTML(t){
   else if(n>0)badge='<span class="badge doing">em andamento · '+n+'/'+t.itens.length+'</span>';
   else if(t.tipo==="d2"||t.tipo==="fluencia"||t.tipo==="codigos")badge='<span class="badge">treino cronometrado</span>';
   else if(t.tipo==="semgabarito")badge='<span class="badge">sem gabarito no PDF</span>';
-  var principal=ehPrincipal(t),lista=ehLista(t);
+  var principal=ehPrincipal(t),lista=ehLista(t),desf=ehDesfavoravel(t);
   if(principal)badge='<span class="badge principal-badge'+(lista?" lista-badge":"")+'">★ Principal</span>'+badge;
-  var h='<article class="card'+(principal?" principal":"")+(lista?" lista":"")+'"><div class="card-top"><div><div class="sigla">'+esc(t.sigla)+'</div>'
+  if(desf)badge='<span class="badge desfavoravel-badge">Não permitido · desfavorável (SATEPSI)</span>'+badge;
+  var h='<article class="card'+(principal?" principal":"")+(lista?" lista":"")+(desf?" desfavoravel":"")+'"><div class="card-top"><div><div class="sigla">'+esc(t.sigla)+'</div>'
     +'<div class="nome">'+esc(t.nome)+'</div></div><div class="card-badges">'+badge+'</div></div>'
     +'<p class="nome" style="margin:0">'+esc(t.mede)+'</p>'
-    +'<div class="meta">'+esc(t.itensLabel)+' · ⏱ '+esc(t.tempoTexto)+'</div>';
+    +'<div class="meta">'+esc(t.itensLabel)+' · ⏱ '+esc(t.tempoTexto)+'</div>'
+    +desfavoravelObsHTML(t);
   if(t.itens.length&&n>0&&!res)h+='<div class="progress"><i style="width:'+Math.round(100*n/t.itens.length)+'%"></i></div>';
   h+='<div class="card-actions">'
     +'<button type="button" class="btn primary" onclick="abrirIntro(\''+t.id+'\')">'+(res?"Refazer":(n>0?"Continuar":"Iniciar"))+'</button>'
@@ -556,6 +586,7 @@ function cardHTML(t){
 function renderHome(){
   var q=state.query.trim().toLowerCase();
   function combina(txt){return !q||txt.toLowerCase().indexOf(q)>=0;}
+  function textoBusca(t){return t.sigla+" "+t.nome+" "+t.mede+(ehDesfavoravel(t)?" não permitido desfavorável satepsi":"");}
   var h='<header class="hero"><div class="wrap"><div class="hero-top">'
     +'<img class="hero-logo" src="__IMG972__" alt="Brasão da Polícia Penal do Rio Grande do Norte">'
     +'<div><h1>Testes de raciocínio PPRN</h1>'
@@ -566,21 +597,22 @@ function renderHome(){
     +'</div></header><main class="wrap">'
     +'<p class="legenda-cores"><span><i class="verde"></i>Verde: principais — o que mais cai</span>'
     +'<span><i class="laranja"></i>Laranja: testes da lista de apostas AOCP/Avalia</span>'
+    +'<span><i class="apagado"></i>Apagado: não permitidos — parecer desfavorável no SATEPSI</span>'
     +'<span><i></i>Neutro: demais testes</span></p>';
   var algum=false;
   var principais=PRINCIPAIS.map(function(id){return testById(id);})
-    .filter(function(t){return t&&combina(t.sigla+" "+t.nome+" "+t.mede);});
+    .filter(function(t){return t&&combina(textoBusca(t));});
   if(principais.length){
     algum=true;
     h+='<h2 class="group-title principais">★ Principais — o que mais cai</h2>'
       +'<p class="principais-sub">Na ordem da lista: <b>1. BPR-5</b> (RA — Raciocínio Abstrato, 12 min; RE — Raciocínio Espacial, 18 min; RN; RV — Raciocínio Verbal, 10 min), '
       +'<b>2. BRD</b> (variação do BPR-5), <b>3. Cubos</b>, <b>4. WMT-2</b>, <b>5. Beta-III</b>, <b>6. G-36</b>, <b>7. G-38</b> e <b>8. TIV</b>. '
-      +'OBS: esses você tem que saber obrigatoriamente.</p><div class="grid">';
+      +'OBS: esses você tem que saber obrigatoriamente — <b>exceto o BPR-5</b>, que está com parecer desfavorável no SATEPSI (não permitido) e aparece apagado abaixo.</p><div class="grid">';
     principais.forEach(function(t){h+=cardHTML(t);});
     h+='</div>';
   }
   ["Matriciais e visuais","Verbais e numéricos","Atenção, velocidade e memória","Bateria TSP"].forEach(function(g){
-    var lista=DATA.tests.filter(function(t){return t.grupo===g&&!ehPrincipal(t)&&combina(t.sigla+" "+t.nome+" "+t.mede);});
+    var lista=DATA.tests.filter(function(t){return t.grupo===g&&!ehPrincipal(t)&&combina(textoBusca(t));});
     if(!lista.length)return;
     algum=true;
     h+='<h2 class="group-title">'+esc(g)+'</h2><div class="grid">';
