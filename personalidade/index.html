@@ -869,7 +869,7 @@ function renderHome(){
   }
   ["Beck","Personalidade","Sem correção na planilha"].forEach(function(g){
     var lista=DATA.tests.filter(function(t){
-      if(t.grupo!==g||PRINCIPAIS.indexOf(t.id)>=0) return false;
+      if(t.grupo!==g||PRINCIPAIS.indexOf(t.id)>=0||ehDesfavoravel(t.id)) return false;
       return combina(t.sigla+" "+t.nome+" "+(t.titulo||""));
     });
     if(!lista.length) return;
@@ -878,6 +878,13 @@ function renderHome(){
     lista.forEach(function(t){ h+=cardTesteHTML(t,false); });
     h+='</div>';
   });
+  var desfavoraveis=DATA.tests.filter(function(t){ return ehDesfavoravel(t.id)&&combina(t.sigla+" "+t.nome+" "+(t.titulo||"")+" não permitido desfavorável satepsi"); });
+  if(desfavoraveis.length){
+    algum=true;
+    h+='<h2 class="group-title">Não permitidos — parecer desfavorável no SATEPSI</h2><div class="grid">';
+    desfavoraveis.forEach(function(t){ h+=cardTesteHTML(t,false); });
+    h+='</div>';
+  }
   if(!algum) h+='<div class="note">Nenhum teste encontrado para “'+esc(state.query)+'”.</div>';
   h+='</main>';
   return h;

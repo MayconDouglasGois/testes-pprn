@@ -601,7 +601,7 @@ function renderHome(){
     +'<span><i></i>Neutro: demais testes</span></p>';
   var algum=false;
   var principais=PRINCIPAIS.map(function(id){return testById(id);})
-    .filter(function(t){return t&&combina(textoBusca(t));});
+    .filter(function(t){return t&&!ehDesfavoravel(t)&&combina(textoBusca(t));});
   if(principais.length){
     algum=true;
     h+='<h2 class="group-title principais">★ Principais — o que mais cai</h2>'
@@ -612,13 +612,20 @@ function renderHome(){
     h+='</div>';
   }
   ["Matriciais e visuais","Verbais e numéricos","Atenção, velocidade e memória","Bateria TSP"].forEach(function(g){
-    var lista=DATA.tests.filter(function(t){return t.grupo===g&&!ehPrincipal(t)&&combina(textoBusca(t));});
+    var lista=DATA.tests.filter(function(t){return t.grupo===g&&!ehPrincipal(t)&&!ehDesfavoravel(t)&&combina(textoBusca(t));});
     if(!lista.length)return;
     algum=true;
     h+='<h2 class="group-title">'+esc(g)+'</h2><div class="grid">';
     lista.forEach(function(t){h+=cardHTML(t);});
     h+='</div>';
   });
+  var desfavoraveis=DATA.tests.filter(function(t){return ehDesfavoravel(t)&&combina(textoBusca(t));});
+  if(desfavoraveis.length){
+    algum=true;
+    h+='<h2 class="group-title">Não permitidos — parecer desfavorável no SATEPSI</h2><div class="grid">';
+    desfavoraveis.forEach(function(t){h+=cardHTML(t);});
+    h+='</div>';
+  }
   if(!algum)h+='<div class="note">Nenhum teste encontrado para “'+esc(state.query)+'”.</div>';
   h+='<div class="limites-alerta" role="note">Limites sinalizados no app: TIV incompleto no material (18 de 23 itens), Relógios sem a imagem do item 40, e alguns subtestes do TSP sem gabarito numérico.</div>';
   h+='</main>';
